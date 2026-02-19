@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Saravana's Assistant</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .chat-container {
+            width: 420px;
+            height: 600px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: #4f46e5;
+            color: white;
+            padding: 16px;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        #chat {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            background: #f9fafb;
+        }
+
+        .msg {
+            max-width: 75%;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            border-radius: 16px;
+            line-height: 1.4;
+            font-size: 14px;
+            word-wrap: break-word;
+        }
+
+        .user {
+            background: #4f46e5;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+
+        .bot {
+            background: #e5e7eb;
+            color: #111827;
+            margin-right: auto;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-input {
+            display: flex;
+            padding: 12px;
+            border-top: 1px solid #e5e7eb;
+            background: white;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px 12px;
+            border-radius: 20px;
+            border: 1px solid #d1d5db;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .chat-input button {
+            margin-left: 8px;
+            padding: 10px 16px;
+            border-radius: 20px;
+            border: none;
+            background: #4f46e5;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .chat-input button:hover {
+            background: #4338ca;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            🤖 Saravana's Assistant
+        </div>
+
+        <div id="chat"></div>
+
+        <div class="chat-input">
+            <input id="input" type="text" placeholder="Type a message..."
+                onkeydown="if(event.key === 'Enter') send()" />
+            <button onclick="send()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        // Session ID for memory
+        const sessionId =
+            localStorage.getItem("sessionId") || crypto.randomUUID();
+        localStorage.setItem("sessionId", sessionId);
+
+        // CLEANER FUNCTION — FIXES ALL YOUR ISSUES
+        function cleanLLMText(text) {
+            return text
+                .replace(/\\\\n/g, "\n")  // convert \\n → newline
+                .replace(/\\n/g, "\n")    // convert \n → newline
+                .replace(/\\\\r/g, "")    // remove \\r
+                .replace(/\\r/g, "")      // remove \r
+                .replace(/\\\\t/g, " ")   // \\t → space
+                .replace(/\\t/g, " ")     // \t → space
+                .replace(/\*/g, "")       // remove markdown bullets
+                .replace(/\\\\/g, "")     // remove stray double backslashes
+                .replace(/\\/g, "");      // remove single backslashes
+        }
+
+        async function send() {
+            const input = document.getElementById("input");
+            const text = input.value.trim();
+
+            if (!text) return;
+
+            addMessage(text, "user");
+            input.value = "";
+
+            try {
+                const res = await fetch(
+                    "http://localhost:5678/webhook-test/chatbot",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            message: text.replace(/"/g, ""),
+                            sessionId: sessionId
+                        })
+                    }
+                );
+
+                const data = await res.json();
+
+                // CLEAN THE MODEL RESPONSE BEFORE DISPLAYING
+                const cleaned = cleanLLMText(data.message || "No response");
+
+                addMessage(cleaned, "bot");
+
+            } catch (err) {
+                addMessage("❌ Server not reachable", "bot");
+            }
+        }
+
+        function addMessage(text, cls) {
+            const chat = document.getElementById("chat");
+            const div = document.createElement("div");
+
+            div.className = "msg " + cls;
+            div.textContent = text;
+
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+        }
+    </script>
+
+</body>
+
+</html>
